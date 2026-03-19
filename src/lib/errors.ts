@@ -78,13 +78,6 @@ export class OTPExpiredError extends AppError {
 	}
 }
 
-export class OTPAlreadyUsedError extends AppError {
-	constructor(message = 'OTP code has already been used') {
-		super(400, 'OTP_ALREADY_USED', message);
-		this.name = 'OTPAlreadyUsedError';
-	}
-}
-
 export class RateLimitExceededError extends AppError {
 	constructor(retryAfter: number, message?: string) {
 		super(
@@ -112,13 +105,6 @@ export class ArticleNotAuthorError extends AppError {
 	}
 }
 
-export class ArticleAlreadyPublishedError extends AppError {
-	constructor(message = 'Article is already published') {
-		super(400, 'ARTICLE_ALREADY_PUBLISHED', message);
-		this.name = 'ArticleAlreadyPublishedError';
-	}
-}
-
 // System errors (less common)
 export class ValidationError extends AppError {
 	constructor(
@@ -127,19 +113,5 @@ export class ValidationError extends AppError {
 	) {
 		super(422, 'VALIDATION_ERROR', message, errors);
 		this.name = 'ValidationError';
-	}
-}
-
-export class InternalServerError extends AppError {
-	constructor(message = 'An internal server error occurred') {
-		super(500, 'INTERNAL_ERROR', message);
-		this.name = 'InternalServerError';
-	}
-}
-
-export class ServiceUnavailableError extends AppError {
-	constructor(message = 'Service temporarily unavailable') {
-		super(503, 'SERVICE_UNAVAILABLE', message);
-		this.name = 'ServiceUnavailableError';
 	}
 }

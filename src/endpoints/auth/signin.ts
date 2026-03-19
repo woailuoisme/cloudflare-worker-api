@@ -16,6 +16,6 @@ export async function signinHandler(c: Context): Promise<Response> {
 
 	const result = await authService.signin(validated.email, validated.password);
 
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success(result, 200, 'Login successful'));
 }

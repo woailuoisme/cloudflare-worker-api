@@ -20,6 +20,6 @@ export async function resetPasswordHandler(c: Context): Promise<Response> {
 		validated.new_password
 	);
 
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success({}, 200, 'Password has been reset successfully'));
 }

@@ -9,7 +9,7 @@ import type { Context, Next } from 'hono';
 import type { z } from 'zod';
 import { validationError } from '@/lib/response';
 
-export interface ValidationOptions<T extends z.ZodType> {
+interface ValidationOptions<T extends z.ZodType> {
 	schema: T;
 	source: 'body' | 'query' | 'params';
 }
@@ -17,7 +17,7 @@ export interface ValidationOptions<T extends z.ZodType> {
 /**
  * Create a validation middleware for a given schema
  */
-export function validate<T extends z.ZodType>(options: ValidationOptions<T>) {
+function validate<T extends z.ZodType>(options: ValidationOptions<T>) {
 	return async (c: Context, next: Next) => {
 		const { schema, source } = options;
 
@@ -37,7 +37,7 @@ export function validate<T extends z.ZodType>(options: ValidationOptions<T>) {
 		} catch (_error) {
 			// JSON parsing error
 			c.res.headers.set('Content-Type', 'application/json');
-			c.res.status = 400;
+			c.status(400);
 			c.json(validationError({}, 'Invalid request body: must be valid JSON'));
 			return;
 		}
@@ -56,7 +56,7 @@ export function validate<T extends z.ZodType>(options: ValidationOptions<T>) {
 			}
 
 			c.res.headers.set('Content-Type', 'application/json');
-			c.res.status = 422;
+			c.status(422);
 			c.json(validationError(errors));
 			return;
 		}
@@ -79,11 +79,4 @@ export function validateBody<T extends z.ZodType>(schema: T) {
  */
 export function validateQuery<T extends z.ZodType>(schema: T) {
 	return validate({ schema, source: 'query' });
-}
-
-/**
- * Helper: validate params
- */
-export function validateParams<T extends z.ZodType>(schema: T) {
-	return validate({ schema, source: 'params' });
 }

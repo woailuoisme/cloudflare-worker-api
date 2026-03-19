@@ -22,7 +22,7 @@ export async function articlesListHandler(c: Context): Promise<Response> {
 
 	const result = await service.listPublishedArticles(parsed.page, parsed.limit);
 
-	c.res.status = 200;
+	c.status(200);
 	return c.json(
 		paginated(result.items, parsed.page, parsed.limit, result.total)
 	);

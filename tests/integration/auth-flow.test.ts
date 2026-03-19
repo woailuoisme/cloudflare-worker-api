@@ -10,13 +10,17 @@
  * Uses Miniflare to simulate Cloudflare Workers environment with real D1 and KV.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Miniflare } from 'miniflare';
-import type { Env } from '@/contracts/api.contract';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AppBindings } from '@/contracts/api.contract';
 
 describe('Authentication Integration Flow', () => {
 	let miniflare: Miniflare;
-	let env: Env;
+	let env: AppBindings;
+
+	type JsonResponse = { json: () => Promise<unknown> };
+	const readJson = async <T = any>(response: JsonResponse): Promise<T> =>
+		(await response.json()) as T;
 
 	beforeEach(async () => {
 		miniflare = new Miniflare({
@@ -89,7 +93,8 @@ describe('Authentication Integration Flow', () => {
 	describe('POST /api/auth/signup', () => {
 		it('should create user and return tokens', async () => {
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signup', {
+				'http://localhost/api/auth/signup',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
@@ -97,11 +102,11 @@ describe('Authentication Integration Flow', () => {
 						password: 'TestPass123!',
 						name: 'Test User',
 					}),
-				})
+				}
 			);
 
 			expect(response.status).toBe(201);
-			const data = await response.json();
+			const data = await readJson(response);
 
 			expect(data).toHaveProperty('success', true);
 			expect(data).toHaveProperty('code', 201);
@@ -114,41 +119,40 @@ describe('Authentication Integration Flow', () => {
 
 			// Verify user was created in DB
 			const db = env.AUTH_DB;
-			const user = await db
+			const user = (await db
 				.prepare('SELECT * FROM users WHERE email = ?')
 				.bind('test@example.com')
-				.first();
+				.first()) as { email_verified: number | boolean } | null;
 			expect(user).not.toBeNull();
-			expect(user.email_verified).toBe(false);
+			expect(user?.email_verified).toBe(false);
 		});
 
 		it('should reject duplicate email', async () => {
 			// First signup
-			await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signup', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({
-						email: 'test@example.com',
-						password: 'TestPass123!',
-					}),
-				})
-			);
+			await miniflare.dispatchFetch('http://localhost/api/auth/signup', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					email: 'test@example.com',
+					password: 'TestPass123!',
+				}),
+			});
 
 			// Second signup with same email
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signup', {
+				'http://localhost/api/auth/signup',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						email: 'test@example.com',
 						password: 'AnotherPass123!',
 					}),
-				})
+				}
 			);
 
 			expect(response.status).toBe(422);
-			const data = await response.json();
+			const data = await readJson(response);
 			expect(data.success).toBe(false);
 			expect(data.code).toBe('VALIDATION_ERROR');
 		});
@@ -158,47 +162,51 @@ describe('Authentication Integration Flow', () => {
 		it('should verify OTP and mark email as verified', async () => {
 			// Signup first to get OTP
 			const signupRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signup', {
+				'http://localhost/api/auth/signup',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						email: 'verify@example.com',
 						password: 'TestPass123!',
 					}),
-				})
+				}
 			);
 			expect(signupRes.status).toBe(201);
 
 			// Get OTP from DB (simulate email capture)
 			const db = env.AUTH_DB;
-			const otpRecord = await db
-				.prepare('SELECT code FROM otp_codes WHERE email = ? AND used_at IS NULL')
+			const otpRecord = (await db
+				.prepare(
+					'SELECT code FROM otp_codes WHERE email = ? AND used_at IS NULL'
+				)
 				.bind('verify@example.com')
-				.first();
+				.first()) as { code: string } | null;
 			expect(otpRecord).not.toBeNull();
 
 			// Verify OTP
 			const verifyRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/verify-otp', {
+				'http://localhost/api/auth/verify-otp',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						email: 'verify@example.com',
-						otp: otpRecord.code,
+						otp: otpRecord?.code ?? '',
 					}),
-				})
+				}
 			);
 
 			expect(verifyRes.status).toBe(200);
-			const verifyData = await verifyRes.json();
+			const verifyData = await readJson(verifyRes);
 			expect(verifyData.success).toBe(true);
 
 			// Check email_verified flag
-			const user = await db
+			const user = (await db
 				.prepare('SELECT email_verified FROM users WHERE email = ?')
 				.bind('verify@example.com')
-				.first();
-			expect(user.email_verified).toBe(true);
+				.first()) as { email_verified: number | boolean } | null;
+			expect(user?.email_verified).toBe(true);
 		});
 	});
 
@@ -206,7 +214,7 @@ describe('Authentication Integration Flow', () => {
 		beforeEach(async () => {
 			// Create verified user for signin tests
 			const db = env.AUTH_DB;
-			const { hashPassword } = await import('../src/lib/bcrypt');
+			const { hashPassword } = await import('@/lib/bcrypt');
 			const passwordHash = await hashPassword('TestPass123!');
 
 			await db
@@ -220,18 +228,19 @@ describe('Authentication Integration Flow', () => {
 
 		it('should sign in with correct credentials', async () => {
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signin', {
+				'http://localhost/api/auth/signin',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						email: 'signin@example.com',
 						password: 'TestPass123!',
 					}),
-				})
+				}
 			);
 
 			expect(response.status).toBe(200);
-			const data = await response.json();
+			const data = await readJson(response);
 			expect(data.success).toBe(true);
 			expect(data.data).toHaveProperty('user');
 			expect(data.data.tokens).toHaveProperty('access_token');
@@ -241,7 +250,7 @@ describe('Authentication Integration Flow', () => {
 		it('should reject unverified email', async () => {
 			// Create unverified user
 			const db = env.AUTH_DB;
-			const { hashPassword } = await import('../src/lib/bcrypt');
+			const { hashPassword } = await import('@/lib/bcrypt');
 			const passwordHash = await hashPassword('TestPass123!');
 			await db
 				.prepare(
@@ -252,18 +261,19 @@ describe('Authentication Integration Flow', () => {
 				.run();
 
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signin', {
+				'http://localhost/api/auth/signin',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						email: 'unverified@example.com',
 						password: 'TestPass123!',
 					}),
-				})
+				}
 			);
 
 			expect(response.status).toBe(403);
-			const data = await response.json();
+			const data = await readJson(response);
 			expect(data.code).toBe('EMAIL_NOT_VERIFIED');
 		});
 	});
@@ -272,28 +282,33 @@ describe('Authentication Integration Flow', () => {
 		it('should refresh access token with valid refresh token', async () => {
 			// Sign in to get refresh token
 			const signinRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signin', {
+				'http://localhost/api/auth/signin',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						email: 'signin@example.com',
 						password: 'TestPass123!',
 					}),
-				})
+				}
 			);
-			const { refresh_token } = (await signinRes.json()).data.tokens;
+			const signinData = await readJson<any>(signinRes);
+			const { refresh_token } = signinData.data.tokens as {
+				refresh_token: string;
+			};
 
 			// Refresh
 			const refreshRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/refresh', {
+				'http://localhost/api/auth/refresh',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ refresh_token }),
-				})
+				}
 			);
 
 			expect(refreshRes.status).toBe(200);
-			const data = await refreshRes.json();
+			const data = await readJson(refreshRes);
 			expect(data.success).toBe(true);
 			expect(data.data.tokens).toHaveProperty('access_token');
 			expect(data.data.tokens).toHaveProperty('refresh_token');
@@ -305,35 +320,41 @@ describe('Authentication Integration Flow', () => {
 		it('should revoke refresh token', async () => {
 			// Sign in to get refresh token
 			const signinRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/signin', {
+				'http://localhost/api/auth/signin',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						email: 'signin@example.com',
 						password: 'TestPass123!',
 					}),
-				})
+				}
 			);
-			const { refresh_token } = (await signinRes.json()).data.tokens;
+			const signinData = await readJson<any>(signinRes);
+			const { refresh_token } = signinData.data.tokens as {
+				refresh_token: string;
+			};
 
 			// Logout
 			const logoutRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/logout', {
+				'http://localhost/api/auth/logout',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ refresh_token }),
-				})
+				}
 			);
 
 			expect(logoutRes.status).toBe(204);
 
 			// Try to refresh with revoked token (should fail)
 			const refreshRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/auth/refresh', {
+				'http://localhost/api/auth/refresh',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ refresh_token }),
-				})
+				}
 			);
 
 			expect(refreshRes.status).toBe(401);

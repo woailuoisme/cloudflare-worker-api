@@ -5,8 +5,9 @@
  * Configured in wrangler.toml: [triggers.crons]
  */
 
+import type { AppBindings } from '@/contracts/api.contract';
 import { getDb } from '@/lib/db';
-import { log } from '@/lib/logger';
+import { error as logError, info as logInfo } from '@/lib/logger';
 
 /**
  * Daily cleanup task (runs at midnight UTC)
@@ -15,8 +16,8 @@ import { log } from '@/lib/logger';
  * - Refresh tokens that are expired or revoked (>30 days)
  * - OTP codes that are expired or already used
  */
-export async function dailyCleanup(): Promise<void> {
-	const db = getDb();
+export async function dailyCleanup(env: AppBindings): Promise<void> {
+	const db = getDb(env);
 	const startTime = Date.now();
 	let tokensDeleted = 0;
 	let otpDeleted = 0;
@@ -28,27 +29,31 @@ export async function dailyCleanup(): Promise<void> {
 			Date.now() - 30 * 24 * 60 * 60 * 1000
 		).toISOString();
 
-		const tokenResult = await db.exec(
-			`DELETE FROM refresh_tokens
+		const tokenResult = await db
+			.prepare(
+				`DELETE FROM refresh_tokens
        WHERE expires_at < datetime('now')
-          OR (revoked_at IS NOT NULL AND created_at < ?)`,
-			thirtyDaysAgo
-		);
+          OR (revoked_at IS NOT NULL AND created_at < ?)`
+			)
+			.bind(thirtyDaysAgo)
+			.run();
 
-		tokensDeleted = tokenResult.changes || 0;
+		tokensDeleted = tokenResult.meta.changes || 0;
 
 		// Clean up OTP codes that are expired or used
-		const otpResult = await db.exec(
-			`DELETE FROM otp_codes
+		const otpResult = await db
+			.prepare(
+				`DELETE FROM otp_codes
        WHERE expires_at < datetime('now')
           OR used_at IS NOT NULL`
-		);
+			)
+			.run();
 
-		otpDeleted = otpResult.changes || 0;
+		otpDeleted = otpResult.meta.changes || 0;
 
 		const duration = Date.now() - startTime;
 
-		log('info', 'dailyCleanup completed', {
+		logInfo('dailyCleanup completed', {
 			trigger: 'cron',
 			function: 'dailyCleanup',
 			tokens_deleted: tokensDeleted,
@@ -56,7 +61,7 @@ export async function dailyCleanup(): Promise<void> {
 			duration_ms: duration,
 		});
 	} catch (error) {
-		log('error', 'dailyCleanup failed', {
+		logError('dailyCleanup failed', {
 			trigger: 'cron',
 			function: 'dailyCleanup',
 			error: String(error),
@@ -71,7 +76,7 @@ export async function dailyCleanup(): Promise<void> {
  * Processes pending emails from a queue and sends them via Resend.
  * Currently a placeholder - implement when email queue system is added.
  */
-export async function processEmailQueue(): Promise<void> {
+export async function processEmailQueue(_env: AppBindings): Promise<void> {
 	const startTime = Date.now();
 
 	try {
@@ -83,13 +88,13 @@ export async function processEmailQueue(): Promise<void> {
 
 		const duration = Date.now() - startTime;
 
-		log('info', 'processEmailQueue executed (no queue implemented yet)', {
+		logInfo('processEmailQueue executed (no queue implemented yet)', {
 			trigger: 'cron',
 			function: 'processEmailQueue',
 			duration_ms: duration,
 		});
 	} catch (error) {
-		log('error', 'processEmailQueue failed', {
+		logError('processEmailQueue failed', {
 			trigger: 'cron',
 			function: 'processEmailQueue',
 			error: String(error),

@@ -1,17 +1,4 @@
 {
-	"entry": [
-		"src/index.ts"
-	],
-	"project": [
-		"src/**/*.ts",
-		"scripts/**/*.ts",
-		"tests/**/*.ts"
-	],
-	"ignore": [
-		"**/*.d.ts",
-		"node_modules/**",
-		"dist/**",
-		".wrangler/**",
-		"worker-configuration.d.ts"
-	]
+	"entry": ["tests/**/*.test.ts"],
+	"project": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
 }

@@ -1,11 +1,10 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import path from 'path';
-import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// @ts-ignore
 export default defineConfig({
 	root: __dirname,
 
@@ -40,18 +39,13 @@ export default defineConfig({
 		alias: [
 			{
 				find: '@',
-				replacement: path.resolve(__dirname, 'src') + '/',
+				replacement: `${path.resolve(__dirname, 'src')}/`,
 			},
 			{
 				find: '~',
-				replacement: __dirname + '/',
+				replacement: `${__dirname}/`,
 			},
 		],
-	},
-
-	// TypeScript configuration
-	typescript: {
-		tsconfig: './tsconfig.json',
 	},
 
 	// Build target
@@ -59,35 +53,5 @@ export default defineConfig({
 		target: 'es2022',
 	},
 
-	// Miniflare configuration for tests that explicitly use miniflare environment
-	miniflare: {
-		modules: true,
-		buildOptions: {
-			tsconfig: './tsconfig.json',
-		},
-		wranglerConfig: {
-			name: 'test-worker',
-			main: './src/index.ts',
-			compatibility_date: '2026-03-12',
-			compatibility_flags: ['nodejs_compat'],
-			d1Databases: [
-				{
-					binding: 'AUTH_DB',
-					databaseName: 'worker-auth-db-test',
-					migrations: ['./migrations/001_initial.sql'],
-				},
-			],
-			kvNamespaces: [
-				{
-					binding: 'RATE_LIMIT_KV',
-				},
-			],
-			vars: {
-				JWT_SECRET: 'test-secret-key-32-bytes-long-1234567890',
-				ALLOWED_ORIGINS: 'http://localhost:8787',
-				NODE_ENV: 'test',
-			},
-		},
-		persisted: false,
-	},
+	// Miniflare setup is handled per-test via Miniflare directly.
 });

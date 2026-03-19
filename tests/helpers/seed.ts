@@ -4,14 +4,20 @@
  * Provides utility functions to populate test database with initial data.
  */
 
-import type { Env } from '@/contracts/api.contract';
-import { userFactory, articleFactory, hashPassword, otpFactory, refreshTokenFactory } from './factory';
+import type { AppBindings } from '@/contracts/api.contract';
+import {
+	articleFactory,
+	hashPassword,
+	otpFactory,
+	refreshTokenFactory,
+	userFactory,
+} from './factory';
 
 /**
  * Seed a verified user into the database
  */
 export async function seedVerifiedUser(
-	env: Env,
+	env: AppBindings,
 	overrides?: Partial<{ email: string; password: string; name: string }>
 ): Promise<{ id: string; email: string; password: string }> {
 	const user = userFactory.verified({
@@ -26,16 +32,30 @@ export async function seedVerifiedUser(
 		`INSERT INTO users (id, email, email_verified, password_hash, name, avatar_url, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
 	)
-		.bind(user.id, user.email, user.email_verified, passwordHash, user.name, user.avatar_url)
+		.bind(
+			user.id,
+			user.email,
+			user.email_verified,
+			passwordHash,
+			user.name,
+			user.avatar_url
+		)
 		.run();
 
-	return { id: user.id, email: user.email, password: user.password };
+	return {
+		id: user.id ?? 'unknown-user',
+		email: user.email ?? 'unknown@example.com',
+		password: user.password ?? 'TestPass123!',
+	};
 }
 
 /**
  * Seed multiple verified users
  */
-export async function seedUsers(env: Env, count: number): Promise<{ id: string; email: string; password: string }[]> {
+export async function seedUsers(
+	env: AppBindings,
+	count: number
+): Promise<{ id: string; email: string; password: string }[]> {
 	const users: { id: string; email: string; password: string }[] = [];
 
 	for (let i = 0; i < count; i++) {
@@ -52,7 +72,10 @@ export async function seedUsers(env: Env, count: number): Promise<{ id: string; 
 /**
  * Seed an article into the database
  */
-export async function seedArticle(env: Env, overrides?: { user_id?: string; status?: 'draft' | 'published' }): Promise<any> {
+export async function seedArticle(
+	env: AppBindings,
+	overrides?: { user_id?: string; status?: 'draft' | 'published' }
+): Promise<any> {
 	const userId = overrides?.user_id ?? (await seedVerifiedUser(env)).id;
 	const status = overrides?.status ?? 'draft';
 	const article = articleFactory.create({
@@ -82,14 +105,25 @@ export async function seedArticle(env: Env, overrides?: { user_id?: string; stat
 /**
  * Seed an OTP code into the database
  */
-export async function seedOTP(env: Env, email: string, purpose: 'email_verify' | 'password_reset' = 'email_verify'): Promise<{ code: string }> {
+export async function seedOTP(
+	env: AppBindings,
+	email: string,
+	purpose: 'email_verify' | 'password_reset' = 'email_verify'
+): Promise<{ code: string }> {
 	const otp = otpFactory.create({ email, purpose });
 
 	await env.AUTH_DB.prepare(
 		`INSERT INTO otp_codes (id, email, code, purpose, expires_at, used_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`
 	)
-		.bind(otp.id, otp.email, otp.code, otp.purpose, otp.expires_at.toISOString(), null)
+		.bind(
+			otp.id,
+			otp.email,
+			otp.code,
+			otp.purpose,
+			otp.expires_at.toISOString(),
+			null
+		)
 		.run();
 
 	return { code: otp.code };
@@ -98,9 +132,15 @@ export async function seedOTP(env: Env, email: string, purpose: 'email_verify' |
 /**
  * Seed a refresh token into the database
  */
-export async function seedRefreshToken(env: Env, user_id?: string, options?: { expires_in_days?: number; revoked?: boolean }): Promise<{ token: string; user_id: string }> {
+export async function seedRefreshToken(
+	env: AppBindings,
+	user_id?: string,
+	options?: { expires_in_days?: number; revoked?: boolean }
+): Promise<{ token: string; user_id: string }> {
 	const userId = user_id ?? (await seedVerifiedUser(env)).id;
-	const expiresAt = new Date(Date.now() + (options?.expires_in_days ?? 7) * 24 * 60 * 60 * 1000);
+	const expiresAt = new Date(
+		Date.now() + (options?.expires_in_days ?? 7) * 24 * 60 * 60 * 1000
+	);
 	const token = refreshTokenFactory.create({
 		user_id: userId,
 		expires_at: expiresAt,
@@ -111,7 +151,13 @@ export async function seedRefreshToken(env: Env, user_id?: string, options?: { e
 		`INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, revoked_at, created_at)
        VALUES (?, ?, ?, ?, ?, datetime('now'))`
 	)
-		.bind(token.id, userId, token.token_hash, token.expires_at.toISOString(), token.revoked_at)
+		.bind(
+			token.id,
+			userId,
+			token.token_hash,
+			token.expires_at.toISOString(),
+			token.revoked_at
+		)
 		.run();
 
 	return { token: token.token_hash, user_id: userId };
@@ -120,18 +166,13 @@ export async function seedRefreshToken(env: Env, user_id?: string, options?: { e
 /**
  * Clear all test data from database
  */
-export async function clearDatabase(env: Env): Promise<void> {
-	const tables = [
-		'articles',
-		'refresh_tokens',
-		'otp_codes',
-		'users',
-	];
+export async function clearDatabase(env: AppBindings): Promise<void> {
+	const tables = ['articles', 'refresh_tokens', 'otp_codes', 'users'];
 
 	for (const table of tables) {
 		try {
 			await env.AUTH_DB.exec(`DELETE FROM ${table};`);
-		} catch (e) {
+		} catch (_e) {
 			// Table may not exist
 		}
 	}
@@ -140,22 +181,46 @@ export async function clearDatabase(env: Env): Promise<void> {
 /**
  * Get count of records in a table
  */
-export async function countRecords(env: Env, table: string): Promise<number> {
-	const result = await env.AUTH_DB.prepare(`SELECT COUNT(*) as count FROM ${table};`).first();
-	return result?.count ?? 0;
+export async function countRecords(
+	env: AppBindings,
+	table: string
+): Promise<number> {
+	const result = await env.AUTH_DB.prepare(
+		`SELECT COUNT(*) as count FROM ${table};`
+	).first();
+	// biome-ignore lint/complexity/useLiteralKeys: d1 row uses index signature
+	const raw = result?.['count'];
+	if (typeof raw === 'number') {
+		return raw;
+	}
+	if (typeof raw === 'string') {
+		const parsed = Number(raw);
+		return Number.isNaN(parsed) ? 0 : parsed;
+	}
+	return 0;
 }
 
 /**
  * Check if user exists by email
  */
-export async function userExists(env: Env, email: string): Promise<boolean> {
-	const user = await env.AUTH_DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+export async function userExists(
+	env: AppBindings,
+	email: string
+): Promise<boolean> {
+	const user = await env.AUTH_DB.prepare('SELECT id FROM users WHERE email = ?')
+		.bind(email)
+		.first();
 	return !!user;
 }
 
 /**
  * Get user by email
  */
-export async function getUserByEmail(env: Env, email: string): Promise<any> {
-	return await env.AUTH_DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+export async function getUserByEmail(
+	env: AppBindings,
+	email: string
+): Promise<any> {
+	return await env.AUTH_DB.prepare('SELECT * FROM users WHERE email = ?')
+		.bind(email)
+		.first();
 }

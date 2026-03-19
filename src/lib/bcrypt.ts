@@ -11,7 +11,7 @@ import { compare, hash } from 'bcryptjs';
  * Workers have limited CPU time, so 11 is a good compromise.
  * Production might consider 12 if performance allows.
  */
-export const BCRYPT_COST = 11;
+const BCRYPT_COST = 11;
 
 /**
  * Hash a plaintext password

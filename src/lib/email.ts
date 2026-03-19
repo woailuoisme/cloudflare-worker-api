@@ -8,9 +8,18 @@
 import { Resend } from 'resend';
 import { error as logError } from '@/lib/logger';
 
-const resend = new Resend(process.env['RESEND_API_KEY']);
+let resendClient: Resend | null = null;
+let cachedApiKey: string | null = null;
 
-export interface EmailOptions {
+function getResendClient(apiKey: string): Resend {
+	if (!resendClient || cachedApiKey !== apiKey) {
+		resendClient = new Resend(apiKey);
+		cachedApiKey = apiKey;
+	}
+	return resendClient;
+}
+
+interface EmailOptions {
 	to: string;
 	subject: string;
 	html: string;
@@ -33,6 +42,7 @@ export async function sendEmail(
 		options.from || process.env['RESEND_FROM_EMAIL'] || 'noreply@localhost';
 
 	try {
+		const resend = getResendClient(apiKey);
 		const result = await resend.emails.send({
 			from,
 			to: options.to,

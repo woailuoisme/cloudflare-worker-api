@@ -4,7 +4,7 @@
 		"skipLibCheck": true,
 		"target": "es2022",
 		"verbatimModuleSyntax": false,
-		"allowJs": true,
+		"allowJs": false,
 		"resolveJsonModule": true,
 		"moduleDetection": "force",
 		"strict": true,
@@ -23,7 +23,7 @@
 		"moduleResolution": "Bundler",
 		"module": "es2022",
 		"noEmit": true,
-		"lib": ["es2024"],
+		"lib": ["es2024", "dom", "dom.iterable"],
 		"types": [
 			"./worker-configuration.d.ts",
 			"@types/node",
@@ -38,7 +38,6 @@
 		"allowUnreachableCode": false,
 		"allowUnusedLabels": false
 	},
-	"exclude": ["node_modules", "dist", "tests","specs"],
+	"exclude": ["node_modules", "dist", "specs"],
 	"include": ["src", "tests", "worker-configuration.d.ts"]
 }
-

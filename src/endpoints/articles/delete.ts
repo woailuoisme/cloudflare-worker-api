@@ -32,6 +32,6 @@ export async function articleDeleteHandler(c: Context): Promise<Response> {
 		throw new ArticleNotAuthorError();
 	}
 
-	c.res.status = 204;
+	c.status(204);
 	return c.json(success({}, 204, 'Article deleted successfully'));
 }

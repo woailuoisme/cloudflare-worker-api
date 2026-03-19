@@ -16,6 +16,6 @@ export async function refreshHandler(c: Context): Promise<Response> {
 
 	const result = await authService.refreshAccessToken(validated.refresh_token);
 
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success(result, 200, 'Token refreshed'));
 }

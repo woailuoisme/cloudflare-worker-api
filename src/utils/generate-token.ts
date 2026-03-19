@@ -27,6 +27,22 @@ export function generateNumericOTP(length = 6): string {
 }
 
 /**
+ * Generate a secure numeric OTP (default 6 digits)
+ */
+export function generateOTP(length = 6): string {
+	const max = 10 ** length;
+	const value = randomBytes(4).readUInt32BE(0) % max;
+	return value.toString().padStart(length, '0');
+}
+
+/**
+ * Get OTP expiration timestamp
+ */
+export function getOTPExpiration(minutes = 10): Date {
+	return new Date(Date.now() + minutes * 60 * 1000);
+}
+
+/**
  * Generate a UUID v4
  */
 export function generateUUID(): string {

@@ -89,7 +89,7 @@ export function cors(options: CorsOptions | string) {
 						exposeHeaders.join(', ')
 					);
 				}
-				c.res.status = 204;
+				c.status(204);
 				return;
 			}
 			// Not allowed preflight - continue to next (could return 403)

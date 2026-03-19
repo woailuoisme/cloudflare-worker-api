@@ -5,8 +5,8 @@
  */
 
 import type { Context } from 'hono';
-import type { AppEnv } from '@/contracts/api.contract';
 import { z } from 'zod';
+import type { AppBindings } from '@/contracts/api.contract';
 import { created } from '@/lib/response';
 import { createArticleService } from '@/services/article.service';
 
@@ -20,7 +20,7 @@ const CreateArticleSchema = z.object({
 export async function articleCreateHandler(c: Context): Promise<Response> {
 	const authPayload = (c.req as any).auth as { sub: string }; // guaranteed by auth middleware
 	const validated = (c as any).validated as z.infer<typeof CreateArticleSchema>;
-	const env = c.env as AppEnv;
+	const env = c.env as AppBindings;
 	const service = createArticleService(env);
 
 	const article = await service.createArticle(
@@ -30,6 +30,6 @@ export async function articleCreateHandler(c: Context): Promise<Response> {
 		validated.status
 	);
 
-	c.res.status = 201;
+	c.status(201);
 	return c.json(created(article, 'Article created successfully'));
 }

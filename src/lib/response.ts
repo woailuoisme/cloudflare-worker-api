@@ -7,7 +7,6 @@
  * - Paginated: { success: true, code: 200, message, data: { items: T[], meta: PaginationMeta } }
  */
 
-import type { Context } from 'hono';
 import type {
 	ApiError,
 	ApiSuccess,
@@ -79,32 +78,6 @@ export function paginated<T>(
 			meta,
 		},
 	};
-}
-
-/**
- * Send a success response directly from Hono context
- */
-export function sendSuccess<T>(
-	c: Context,
-	data: T,
-	code = 200,
-	message = 'Success'
-): Response {
-	c.res.status = code;
-	return c.json(success(data, code, message));
-}
-
-/**
- * Send an error response directly from Hono context
- */
-export function sendError(
-	c: Context,
-	code: number,
-	message: string,
-	errors?: Record<string, string[]>
-): Response {
-	c.res.status = code;
-	return c.json(error(code, message, errors));
 }
 
 /**

@@ -8,24 +8,18 @@
  */
 
 import type { Context, Next } from 'hono';
-import type { AppEnv } from '@/contracts/api.contract';
+import type { StatusCode } from 'hono/utils/http-status';
+import type { AppBindings } from '@/contracts/api.contract';
 import { InvalidTokenError, TokenExpiredError } from '@/lib/errors';
 import { verifyAccessToken } from '@/lib/jwt';
 import { extractTraceId, info as logInfo } from '@/lib/logger';
-
-export interface JwtAuthPayload {
-	sub: string; // user_id
-	email: string;
-	iat: number;
-	exp: number;
-}
 
 /**
  * Auth middleware - requires valid token
  */
 export async function auth(c: Context, next: Next): Promise<void> {
-	const traceId = extractTraceId(c.req.headers);
-	const env = c.env as AppEnv;
+	const traceId = extractTraceId(c.req.raw.headers);
+	const env = c.env as AppBindings;
 
 	try {
 		const authHeader = c.req.header('Authorization');
@@ -63,7 +57,7 @@ export async function auth(c: Context, next: Next): Promise<void> {
 		) {
 			logInfo('Auth failed', { trace_id: traceId, reason: error.message });
 			c.res.headers.set('Content-Type', 'application/json');
-			c.res.status = error.status;
+			c.status(error.status as StatusCode);
 			c.json({
 				success: false,
 				code: error.code,
@@ -79,10 +73,7 @@ export async function auth(c: Context, next: Next): Promise<void> {
 /**
  * Optional auth middleware - attaches payload if valid, but doesn't block
  */
-export async function optionalAuth(
-	c: Context,
-	next: Next
-): Promise<void> {
+export async function optionalAuth(c: Context, next: Next): Promise<void> {
 	try {
 		await auth(c, next);
 	} catch (error: any) {

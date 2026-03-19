@@ -25,7 +25,7 @@ export async function signupHandler(c: Context): Promise<Response> {
 			validated.name || null
 		);
 
-		c.res.status = 201;
+		c.status(201);
 		return c.json(
 			created(
 				result,
@@ -34,7 +34,7 @@ export async function signupHandler(c: Context): Promise<Response> {
 		);
 	} catch (error: any) {
 		if (error instanceof Error && error.message.includes('already')) {
-			c.res.status = 409;
+			c.status(409);
 			return c.json(validationError({ email: ['Email already in use'] }));
 		}
 		throw error;

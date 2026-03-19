@@ -5,11 +5,12 @@
  */
 
 import { fromHono } from 'chanfana';
-import { Hono } from 'hono';
 import type { Context } from 'hono';
+import { Hono } from 'hono';
 import type { z } from 'zod';
 // Schemas
 import {
+	type AppBindings,
 	type AppEnv,
 	CreateArticleSchema,
 	ForgotPasswordSchema,
@@ -45,12 +46,12 @@ import { auth } from './middleware/auth';
 import { corsFromEnv } from './middleware/cors';
 import { errorHandler } from './middleware/error-handler';
 import { logging } from './middleware/logging';
-import { securityHeaders } from './middleware/security';
 import {
 	rateLimitOTP,
 	rateLimitSignin,
 	rateLimitSignup,
 } from './middleware/rate-limit';
+import { securityHeaders } from './middleware/security';
 import { validateBody } from './middleware/validation';
 import { createAuthService } from './services/auth.service';
 
@@ -136,20 +137,27 @@ app.post(
 
 app.get('/api/me', auth, async (c: Context) => {
 	const authPayload = (c.req as any).auth;
-	const env = c.env as AppEnv;
+	const env = c.env as AppBindings;
 	const service = createAuthService(env);
 	const profile = await service.getUserProfile(authPayload.sub);
 	c.res = Response.json(success(profile, 200));
 });
 
-app.put('/api/me', auth, validateBody(UpdateProfileSchema), async (c: Context) => {
-	const authPayload = (c.req as any).auth;
-	const env = c.env as AppEnv;
-	const service = createAuthService(env);
-	const validated = (c as any).validated as z.infer<typeof UpdateProfileSchema>;
-	const profile = await service.updateProfile(authPayload.sub, validated);
-	c.res = Response.json(success(profile, 200, 'Profile updated'));
-});
+app.put(
+	'/api/me',
+	auth,
+	validateBody(UpdateProfileSchema),
+	async (c: Context) => {
+		const authPayload = (c.req as any).auth;
+		const env = c.env as AppBindings;
+		const service = createAuthService(env);
+		const validated = (c as any).validated as z.infer<
+			typeof UpdateProfileSchema
+		>;
+		const profile = await service.updateProfile(authPayload.sub, validated);
+		c.res = Response.json(success(profile, 200, 'Profile updated'));
+	}
+);
 
 // ===========================
 // Articles Routes

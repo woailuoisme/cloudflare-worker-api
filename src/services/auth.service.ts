@@ -11,13 +11,15 @@
  * - User profile management
  */
 
-import type { AppEnv } from '@/contracts/api.contract';
+import type { AppBindings } from '@/contracts/api.contract';
 import { comparePassword, hashPassword } from '@/lib/bcrypt';
 import { getDb } from '@/lib/db';
 import { sendOTPEmail } from '@/lib/email';
 import {
 	EmailNotVerifiedError,
 	InvalidCredentialsError,
+	OTPExpiredError,
+	OTPInvalidError,
 	RefreshTokenRevokedError,
 	ValidationError,
 } from '@/lib/errors';
@@ -32,10 +34,37 @@ import {
 /**
  * Authentication Service
  */
-export class AuthService {
-	private env: AppEnv;
+interface UserRow {
+	id: string;
+	email: string;
+	email_verified: boolean | number;
+	password_hash: string;
+	name?: string | null;
+	avatar_url?: string | null;
+	created_at?: string;
+	updated_at?: string;
+}
 
-	constructor(env: AppEnv) {
+interface RefreshTokenRow {
+	id: string;
+	user_id: string;
+	expires_at: string;
+	revoked_at?: string | null;
+}
+
+interface OtpRow {
+	id: string;
+	expires_at: string;
+	used_at?: string | null;
+}
+
+/**
+ * Authentication Service
+ */
+export class AuthService {
+	private env: AppBindings;
+
+	constructor(env: AppBindings) {
 		this.env = env;
 	}
 
@@ -43,9 +72,6 @@ export class AuthService {
 		return getDb(this.env);
 	}
 
-	/**
-	 * Sign up a new user (unverified)
-	 */
 	async signup(
 		email: string,
 		password: string,
@@ -55,7 +81,7 @@ export class AuthService {
 		const existing = await this.db
 			.prepare('SELECT id FROM users WHERE email = ?')
 			.bind(email)
-			.first();
+			.first<UserRow>();
 		if (existing) {
 			throw new ValidationError('Email already registered', {
 				email: ['Email already in use'],
@@ -162,7 +188,7 @@ export class AuthService {
        ORDER BY created_at DESC LIMIT 1`
 			)
 			.bind(email, code, purpose)
-			.first();
+			.first<OtpRow>();
 
 		if (!otp) {
 			throw new OTPInvalidError();
@@ -201,7 +227,7 @@ export class AuthService {
 				'SELECT id, email, email_verified, password_hash, name, avatar_url, created_at, updated_at FROM users WHERE email = ?'
 			)
 			.bind(email)
-			.first();
+			.first<UserRow>();
 
 		if (!user) {
 			throw new InvalidCredentialsError();
@@ -274,7 +300,7 @@ export class AuthService {
 				'SELECT id, user_id, expires_at, revoked_at FROM refresh_tokens WHERE token_hash = ?'
 			)
 			.bind(tokenHash)
-			.first();
+			.first<RefreshTokenRow>();
 
 		if (!refreshToken) {
 			throw new InvalidCredentialsError('Invalid refresh token');
@@ -300,7 +326,7 @@ export class AuthService {
 				'SELECT id, email, email_verified, name, avatar_url, created_at, updated_at FROM users WHERE id = ?'
 			)
 			.bind(refreshToken.user_id)
-			.first();
+			.first<UserRow>();
 
 		if (!user) {
 			throw new InvalidCredentialsError('Associated user not found');
@@ -327,7 +353,7 @@ export class AuthService {
 				generateSecureToken(16),
 				user.id,
 				newRefreshTokenHash,
-				newRefreshExpires.toISOString(),
+				newRefreshExpires,
 				now
 			)
 			.run();
@@ -358,7 +384,7 @@ export class AuthService {
 			.bind(now, tokenHash)
 			.run();
 
-		if (result.changes === 0) {
+		if (result.meta.changes === 0) {
 			throw new InvalidCredentialsError(
 				'Refresh token not found or already revoked'
 			);
@@ -375,7 +401,7 @@ export class AuthService {
 		const user = await this.db
 			.prepare('SELECT id FROM users WHERE email = ?')
 			.bind(email)
-			.first();
+			.first<UserRow>();
 
 		if (!user) {
 			return; // Silently succeed
@@ -429,7 +455,7 @@ export class AuthService {
        ORDER BY created_at DESC LIMIT 1`
 			)
 			.bind(email, otpCode)
-			.first();
+			.first<OtpRow>();
 
 		if (!otp) {
 			throw new OTPInvalidError();
@@ -467,7 +493,7 @@ export class AuthService {
 				'SELECT id, email, email_verified, name, avatar_url, created_at, updated_at FROM users WHERE id = ?'
 			)
 			.bind(userId)
-			.first();
+			.first<UserRow>();
 
 		return user;
 	}
@@ -510,6 +536,6 @@ export class AuthService {
 }
 
 // Factory function
-export function createAuthService(env: Env): AuthService {
+export function createAuthService(env: AppBindings): AuthService {
 	return new AuthService(env);
 }

@@ -24,6 +24,6 @@ export async function articleFetchHandler(c: Context): Promise<Response> {
 		throw new ArticleNotFoundError();
 	}
 
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success(article, 200));
 }

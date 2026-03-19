@@ -30,6 +30,6 @@ export async function healthHandler(c: Context): Promise<Response> {
 		version: '1.0.0', // Should come from package.json ideally
 	};
 
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success(data, 200, 'OK'));
 }

@@ -4,13 +4,46 @@
  * Handles article CRUD with permission checks.
  */
 
-import type { AppEnv } from '@/contracts/api.contract';
+import type { AppBindings } from '@/contracts/api.contract';
 import { getDb } from '@/lib/db';
 import { ArticleNotAuthorError, ArticleNotFoundError } from '@/lib/errors';
 
+interface ArticleRow {
+	id: string;
+	user_id: string;
+	slug: string;
+	status: 'draft' | 'published' | 'archived';
+}
+
+interface ArticleWithAuthorRow extends ArticleRow {
+	title: string;
+	content: string;
+	excerpt?: string | null;
+	published_at?: string | null;
+	created_at: string;
+	updated_at: string;
+	author_name: string;
+	author_avatar?: string | null;
+}
+
+interface ArticleListItemRow {
+	id: string;
+	title: string;
+	slug: string;
+	excerpt?: string | null;
+	published_at?: string | null;
+	created_at: string;
+	author_name: string;
+	author_avatar?: string | null;
+}
+
+interface ArticleCountRow {
+	total: number;
+}
+
 export class ArticleService {
-	private readonly env: AppEnv;
-	constructor(env: AppEnv) {
+	private readonly env: AppBindings;
+	constructor(env: AppBindings) {
 		this.env = env;
 	}
 
@@ -112,7 +145,7 @@ export class ArticleService {
        WHERE a.id = ?`
 			)
 			.bind(articleId)
-			.first();
+			.first<ArticleWithAuthorRow>();
 
 		if (!article) {
 			return null;
@@ -142,7 +175,7 @@ export class ArticleService {
 		const existing = await this.db
 			.prepare('SELECT id, user_id, slug, status FROM articles WHERE id = ?')
 			.bind(articleId)
-			.first();
+			.first<ArticleRow>();
 
 		if (!existing) {
 			throw new ArticleNotFoundError();
@@ -210,7 +243,7 @@ export class ArticleService {
 			.bind(articleId, userId)
 			.run();
 
-		return result.changes > 0;
+		return result.meta.changes > 0;
 	}
 
 	/**
@@ -227,7 +260,7 @@ export class ArticleService {
 			.prepare(
 				"SELECT COUNT(*) as total FROM articles WHERE status = 'published'"
 			)
-			.first();
+			.first<ArticleCountRow>();
 		const total = countResult?.total ?? 0;
 		const totalPages = Math.ceil(total / limit);
 
@@ -242,7 +275,7 @@ export class ArticleService {
        LIMIT ? OFFSET ?`
 			)
 			.bind(limit, offset)
-			.all();
+			.all<ArticleListItemRow>();
 
 		return {
 			items: items.results,
@@ -252,6 +285,6 @@ export class ArticleService {
 	}
 }
 
-export function createArticleService(env: Env): ArticleService {
+export function createArticleService(env: AppBindings): ArticleService {
 	return new ArticleService(env);
 }

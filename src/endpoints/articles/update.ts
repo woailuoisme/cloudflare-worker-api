@@ -30,6 +30,6 @@ export async function articleUpdateHandler(c: Context): Promise<Response> {
 		authPayload.sub,
 		validated
 	);
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success(article, 200, 'Article updated successfully'));
 }

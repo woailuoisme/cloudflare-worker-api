@@ -105,13 +105,6 @@ export async function verifyRefreshToken(
 }
 
 /**
- * Get token expiration timestamp from payload
- */
-export function getTokenExpiration(payload: { exp: number }): Date {
-	return new Date(payload.exp * 1000);
-}
-
-/**
  * Check if token is expired (client-side check before sending)
  */
 export function isTokenExpired(payload: { exp: number }): boolean {

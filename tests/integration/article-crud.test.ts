@@ -4,14 +4,16 @@
  * Tests complete article management flow with authentication and permissions.
  */
 
-
-import  { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Miniflare } from 'miniflare';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('Articles CRUD Integration', () => {
 	let miniflare: Miniflare;
 	let env: any;
-	let authToken: string = '';
+	let authToken = '';
+	type JsonResponse = { json: () => Promise<unknown> };
+	const readJson = async <T = any>(response: JsonResponse): Promise<T> =>
+		(await response.json()) as T;
 
 	beforeEach(async () => {
 		miniflare = new Miniflare({
@@ -73,7 +75,7 @@ describe('Articles CRUD Integration', () => {
 		);
 
 		// Create a verified user for tests
-		const { hashPassword } = await import('../src/lib/bcrypt');
+		const { hashPassword } = await import('@/lib/bcrypt');
 		const passwordHash = await hashPassword('TestPass123!');
 		const userId = 'test-user-123';
 
@@ -87,17 +89,18 @@ describe('Articles CRUD Integration', () => {
 
 		// Sign in to get token
 		const signinRes = await miniflare.dispatchFetch(
-			new Request('http://localhost/api/auth/signin', {
+			'http://localhost/api/auth/signin',
+			{
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					email: 'article@example.com',
 					password: 'TestPass123!',
 				}),
-			})
+			}
 		);
-		const signinData = await signinRes.json();
-		authToken = signinData.data.tokens.access_token;
+		const signinData = await readJson<any>(signinRes);
+		authToken = signinData.data.tokens.access_token as string;
 	});
 
 	afterEach(async () => {
@@ -107,7 +110,8 @@ describe('Articles CRUD Integration', () => {
 	describe('POST /api/articles - Create', () => {
 		it('should create article for authenticated user', async () => {
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
+				'http://localhost/api/articles',
+				{
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',
@@ -118,11 +122,11 @@ describe('Articles CRUD Integration', () => {
 						content: 'This is the content of my test article.',
 						status: 'published',
 					}),
-				})
+				}
 			);
 
 			expect(response.status).toBe(201);
-			const data = await response.json();
+			const data = await readJson<any>(response);
 			expect(data.success).toBe(true);
 			expect(data.data).toHaveProperty('id');
 			expect(data.data.title).toBe('My Test Article');
@@ -133,14 +137,15 @@ describe('Articles CRUD Integration', () => {
 
 		it('should reject unauthenticated request', async () => {
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
+				'http://localhost/api/articles',
+				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						title: 'Unauthorized Article',
 						content: 'No auth',
 					}),
-				})
+				}
 			);
 
 			expect(response.status).toBe(401);
@@ -150,28 +155,26 @@ describe('Articles CRUD Integration', () => {
 	describe('GET /api/articles - List', () => {
 		it('should list published articles (publicly accessible)', async () => {
 			// First create an article as authenticated user
-			await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-						Authorization: `Bearer ${authToken}`,
-					},
-					body: JSON.stringify({
-						title: 'Public Article',
-						content: 'Public content',
-						status: 'published',
-					}),
-				})
-			);
+			await miniflare.dispatchFetch('http://localhost/api/articles', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${authToken}`,
+				},
+				body: JSON.stringify({
+					title: 'Public Article',
+					content: 'Public content',
+					status: 'published',
+				}),
+			});
 
 			// Now access list endpoint without authentication
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles?page=1&limit=10')
+				'http://localhost/api/articles?page=1&limit=10'
 			);
 
 			expect(response.status).toBe(200);
-			const data = await response.json();
+			const data = await readJson<any>(response);
 			expect(data.success).toBe(true);
 			expect(data.data).toHaveProperty('items');
 			expect(data.data).toHaveProperty('meta');
@@ -180,26 +183,24 @@ describe('Articles CRUD Integration', () => {
 
 		it('should not list draft articles in public list', async () => {
 			// Create draft article
-			await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-						Authorization: `Bearer ${authToken}`,
-					},
-					body: JSON.stringify({
-						title: 'Draft Article',
-						content: 'Draft content',
-						status: 'draft',
-					}),
-				})
-			);
+			await miniflare.dispatchFetch('http://localhost/api/articles', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${authToken}`,
+				},
+				body: JSON.stringify({
+					title: 'Draft Article',
+					content: 'Draft content',
+					status: 'draft',
+				}),
+			});
 
 			const response = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles?page=1&limit=10')
+				'http://localhost/api/articles?page=1&limit=10'
 			);
 
-			const data = await response.json();
+			const data = await readJson<any>(response);
 			// Draft should not appear in public list
 			expect(
 				data.data.items.some((item: any) => item.title === 'Draft Article')
@@ -211,7 +212,8 @@ describe('Articles CRUD Integration', () => {
 		it('should fetch published article without auth', async () => {
 			// Create published article
 			const createRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
+				'http://localhost/api/articles',
+				{
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',
@@ -222,18 +224,18 @@ describe('Articles CRUD Integration', () => {
 						content: 'Content',
 						status: 'published',
 					}),
-				})
+				}
 			);
-			const createData = await createRes.json();
-			const articleId = createData.data.id;
+			const createData = await readJson<any>(createRes);
+			const articleId = createData.data.id as string;
 
 			// Fetch without auth
 			const fetchRes = await miniflare.dispatchFetch(
-				new Request(`http://localhost/api/articles/${articleId}`)
+				`http://localhost/api/articles/${articleId}`
 			);
 
 			expect(fetchRes.status).toBe(200);
-			const fetchData = await fetchRes.json();
+			const fetchData = await readJson<any>(fetchRes);
 			expect(fetchData.success).toBe(true);
 			expect(fetchData.data.title).toBe('Fetchable Article');
 		});
@@ -241,7 +243,8 @@ describe('Articles CRUD Integration', () => {
 		it('should fetch draft article with author auth', async () => {
 			// Create draft
 			const createRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
+				'http://localhost/api/articles',
+				{
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',
@@ -252,16 +255,17 @@ describe('Articles CRUD Integration', () => {
 						content: 'Draft',
 						status: 'draft',
 					}),
-				})
+				}
 			);
-			const createData = await createRes.json();
-			const articleId = createData.data.id;
+			const createData = await readJson<any>(createRes);
+			const articleId = createData.data.id as string;
 
 			// Fetch with auth (should succeed)
 			const fetchRes = await miniflare.dispatchFetch(
-				new Request(`http://localhost/api/articles/${articleId}`, {
+				`http://localhost/api/articles/${articleId}`,
+				{
 					headers: { Authorization: `Bearer ${authToken}` },
-				})
+				}
 			);
 
 			expect(fetchRes.status).toBe(200);
@@ -271,9 +275,7 @@ describe('Articles CRUD Integration', () => {
 			// Assume articleId exists and is draft (setup from previous test)
 			// Without auth, should return 404 (not leak existence)
 			const fetchRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles/non-existent-draft', {
-					// Using non-existent ID; if we used real draft ID, behavior would be 404
-				})
+				'http://localhost/api/articles/non-existent-draft'
 			);
 
 			expect(fetchRes.status).toBe(404);
@@ -284,7 +286,8 @@ describe('Articles CRUD Integration', () => {
 		it('should update article as author', async () => {
 			// Create article
 			const createRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
+				'http://localhost/api/articles',
+				{
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',
@@ -295,13 +298,15 @@ describe('Articles CRUD Integration', () => {
 						content: 'Original',
 						status: 'published',
 					}),
-				})
+				}
 			);
-			const { id } = (await createRes.json()).data;
+			const createData = await readJson<any>(createRes);
+			const { id } = createData.data as { id: string };
 
 			// Update
 			const updateRes = await miniflare.dispatchFetch(
-				new Request(`http://localhost/api/articles/${id}`, {
+				`http://localhost/api/articles/${id}`,
+				{
 					method: 'PUT',
 					headers: {
 						'Content-Type': 'application/json',
@@ -311,11 +316,11 @@ describe('Articles CRUD Integration', () => {
 						title: 'Updated Title',
 						content: 'Updated content',
 					}),
-				})
+				}
 			);
 
 			expect(updateRes.status).toBe(200);
-			const updateData = await updateRes.json();
+			const updateData = await readJson<any>(updateRes);
 			expect(updateData.data.title).toBe('Updated Title');
 			expect(updateData.data.content).toBe('Updated content');
 		});
@@ -342,14 +347,15 @@ describe('Articles CRUD Integration', () => {
 
 			// Try to update as auth user (test-user-123)
 			const updateRes = await miniflare.dispatchFetch(
-				new Request(`http://localhost/api/articles/${articleId}`, {
+				`http://localhost/api/articles/${articleId}`,
+				{
 					method: 'PUT',
 					headers: {
 						'Content-Type': 'application/json',
 						Authorization: `Bearer ${authToken}`,
 					},
 					body: JSON.stringify({ title: 'Hacked' }),
-				})
+				}
 			);
 
 			expect(updateRes.status).toBe(403);
@@ -360,7 +366,8 @@ describe('Articles CRUD Integration', () => {
 		it('should delete article as author', async () => {
 			// Create article
 			const createRes = await miniflare.dispatchFetch(
-				new Request('http://localhost/api/articles', {
+				'http://localhost/api/articles',
+				{
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',
@@ -371,23 +378,25 @@ describe('Articles CRUD Integration', () => {
 						content: 'Delete me',
 						status: 'draft',
 					}),
-				})
+				}
 			);
-			const { id } = (await createRes.json()).data;
+			const createData = await readJson<any>(createRes);
+			const { id } = createData.data as { id: string };
 
 			// Delete
 			const deleteRes = await miniflare.dispatchFetch(
-				new Request(`http://localhost/api/articles/${id}`, {
+				`http://localhost/api/articles/${id}`,
+				{
 					method: 'DELETE',
 					headers: { Authorization: `Bearer ${authToken}` },
-				})
+				}
 			);
 
 			expect(deleteRes.status).toBe(204);
 
 			// Verify deleted
 			const fetchRes = await miniflare.dispatchFetch(
-				new Request(`http://localhost/api/articles/${id}`)
+				`http://localhost/api/articles/${id}`
 			);
 			expect(fetchRes.status).toBe(404);
 		});
@@ -413,10 +422,11 @@ describe('Articles CRUD Integration', () => {
 				.run();
 
 			const deleteRes = await miniflare.dispatchFetch(
-				new Request(`http://localhost/api/articles/${articleId}`, {
+				`http://localhost/api/articles/${articleId}`,
+				{
 					method: 'DELETE',
 					headers: { Authorization: `Bearer ${authToken}` },
-				})
+				}
 			);
 
 			expect(deleteRes.status).toBe(403);

@@ -8,7 +8,12 @@
  * - Unknown errors → logs stack, returns 500 generic message
  */
 
-// (already Context)
+import type { Context, Next } from 'hono';
+import type { StatusCode } from 'hono/utils/http-status';
+import { ZodError } from 'zod';
+import { AppError } from '@/lib/errors';
+import { extractTraceId, error as logError } from '@/lib/logger';
+import { error } from '@/lib/response';
 
 /**
  * Global error handler - should be the first middleware (catch-all)
@@ -17,18 +22,18 @@ export async function errorHandler(c: Context, next: Next): Promise<void> {
 	try {
 		await next();
 	} catch (err: any) {
-		const traceId = extractTraceId(c.req.headers);
+		const traceId = extractTraceId(c.req.raw.headers);
 
 		// Already formatted ApiError? (unlikely, but handle)
 		if (err.success === false) {
-			c.res.status = err.code || 500;
+			c.status(err.code || 500);
 			c.json(err);
 			return;
 		}
 
 		// Custom AppError hierarchy
 		if (err instanceof AppError) {
-			c.res.status = err.status;
+			c.status(err.status as StatusCode);
 			logError('AppError', {
 				trace_id: traceId,
 				code: err.code,
@@ -39,7 +44,7 @@ export async function errorHandler(c: Context, next: Next): Promise<void> {
 				typeof err.details === 'object' && !Array.isArray(err.details)
 					? (err.details as Record<string, string[]>)
 					: undefined;
-			c.res.status = err.status;
+			c.status(err.status as StatusCode);
 			c.json(error(err.status, err.message, errors));
 			return;
 		}
@@ -54,22 +59,22 @@ export async function errorHandler(c: Context, next: Next): Promise<void> {
 				}
 				errors[field].push(issue.message);
 			}
-			c.res.status = 422;
+			c.status(422);
 			logError('Validation error', { trace_id: traceId, errors });
-			c.res.status = 422;
+			c.status(422);
 			c.json(error(422, 'Validation failed', errors));
 			return;
 		}
 
 		// Unknown/unexpected error
-		c.res.status = 500;
+		c.status(500);
 		logError('Unhandled exception', {
 			trace_id: traceId,
 			error: err.message,
 			stack: err.stack,
 		});
 		// In production, don't leak internal details
-		c.res.status = 500;
+		c.status(500);
 		c.json(error(500, 'An internal server error occurred'));
 	}
 }

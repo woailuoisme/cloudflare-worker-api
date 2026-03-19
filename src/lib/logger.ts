@@ -1,11 +1,14 @@
 /**
- * Structured JSON Logger
+ * Structured JSON Logger (pino)
  *
  * Logs in JSON format for easy parsing.
  * Supports trace_id propagation for request tracing.
  */
 
-export interface LogContext {
+import dayjs from 'dayjs';
+import pino from 'pino';
+
+interface LogContext {
 	trace_id?: string;
 	user_id?: string;
 	endpoint?: string;
@@ -13,28 +16,26 @@ export interface LogContext {
 	duration_ms?: number;
 	level: 'info' | 'error' | 'warn' | 'debug';
 	message: string;
+	timestamp?: string;
 	[key: string]: any;
 }
+
+const logger = pino({
+	base: null,
+	timestamp: () => `,"timestamp":"${dayjs().toISOString()}"`,
+	browser: {
+		asObject: true,
+	},
+});
 
 /**
  * Create a log entry
  */
-export function log(context: LogContext): string {
-	const {
-		timestamp = new Date().toISOString(),
-		level,
-		message,
-		...rest
-	} = context;
-
-	const logEntry = {
-		timestamp,
-		level,
-		message,
-		...rest,
-	};
-
-	return JSON.stringify(logEntry);
+export function log(context: LogContext): void {
+	const { level, message, timestamp, ...rest } = context;
+	const extra =
+		timestamp === undefined ? rest : { ...rest, timestamp: timestamp };
+	logger[level](extra, message);
 }
 
 /**
@@ -43,8 +44,8 @@ export function log(context: LogContext): string {
 export function info(
 	message: string,
 	context: Omit<LogContext, 'level' | 'message'> = {}
-): string {
-	return log({ ...context, level: 'info', message });
+): void {
+	log({ ...context, level: 'info', message });
 }
 
 /**
@@ -53,8 +54,8 @@ export function info(
 export function error(
 	message: string,
 	context: Omit<LogContext, 'level' | 'message'> = {}
-): string {
-	return log({ ...context, level: 'error', message });
+): void {
+	log({ ...context, level: 'error', message });
 }
 
 /**
@@ -63,8 +64,8 @@ export function error(
 export function warn(
 	message: string,
 	context: Omit<LogContext, 'level' | 'message'> = {}
-): string {
-	return log({ ...context, level: 'warn', message });
+): void {
+	log({ ...context, level: 'warn', message });
 }
 
 /**
@@ -73,8 +74,8 @@ export function warn(
 export function debug(
 	message: string,
 	context: Omit<LogContext, 'level' | 'message'> = {}
-): string {
-	return log({ ...context, level: 'debug', message });
+): void {
+	log({ ...context, level: 'debug', message });
 }
 
 /**

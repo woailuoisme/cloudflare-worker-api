@@ -22,6 +22,11 @@ binding = "RATE_LIMIT_KV"
 id = "4fdb29365f74491a96e777899c88744d"
 preview_id = "4fdb29365f74491a96e777899c88744d"
 
+# R2 Bucket binding
+[[r2_buckets]]
+binding = "IMAGE_BUCKET"
+bucket_name = "media-images"
+
 # Environment variables (non-sensitive)
 [vars]
 JWT_SECRET = "TODO_CHANGE_ME_TO_32_BYTE_RANDOM"

@@ -12,8 +12,9 @@
  * - Signup: 5 per hour per email
  */
 
+import { sha256 } from '@oslojs/crypto/sha2';
+import { encodeHexLowerCase } from '@oslojs/encoding';
 import type { Context, Next } from 'hono';
-import { sha256 } from 'oslo/crypto';
 import { warn as logWarn } from '@/lib/logger';
 
 // Rate limit policies
@@ -31,17 +32,17 @@ const POLICIES: Record<string, RateLimitPolicy> = {
 	password_reset: { keyPrefix: 'rl:pwd', ttl: 900, limit: 3 },
 };
 
-function hashEmail(email: string): string {
+async function hashEmail(email: string): Promise<string> {
 	const encoder = new TextEncoder();
 	const data = encoder.encode(email.toLowerCase().trim());
 	const hash = sha256(data);
-	return Buffer.from(hash).toString('hex').slice(0, 16); // truncate for shorter key
+	return encodeHexLowerCase(hash).slice(0, 16); // truncate for shorter key
 }
 
 /**
  * Rate limit middleware for a specific policy
  */
-export async function rateLimit(
+async function rateLimit(
 	policyName: keyof typeof POLICIES,
 	c: Context,
 	next: Next
@@ -81,7 +82,7 @@ export async function rateLimit(
 				await next();
 				return;
 			}
-			key = `${policy.keyPrefix}:${hashEmail(email)}`;
+			key = `${policy.keyPrefix}:${await hashEmail(email)}`;
 			break;
 		}
 		case 'password_reset':
@@ -90,7 +91,7 @@ export async function rateLimit(
 				const body = await c.req.json();
 				const email = body.email;
 				if (email) {
-					key = `${policy.keyPrefix}:${hashEmail(email)}`;
+					key = `${policy.keyPrefix}:${await hashEmail(email)}`;
 				} else {
 					await next();
 					return;
@@ -127,7 +128,7 @@ export async function rateLimit(
 			'X-RateLimit-Reset',
 			(windowStart + policy.ttl).toString()
 		);
-		c.res.status = 429;
+		c.status(429);
 		c.res.headers.set('Content-Type', 'application/json');
 		await c.json({
 			success: false,

@@ -6,7 +6,7 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"ignoreUnknown": false
+		"ignoreUnknown": true
 	},
 	"formatter": {
 		"enabled": true,
@@ -62,7 +62,16 @@
 			"quoteStyle": "single",
 			"trailingCommas": "es5"
 		},
-		"globals": ["describe", "it", "test", "expect", "beforeEach", "afterEach", "beforeAll", "afterAll"]
+		"globals": [
+			"describe",
+			"it",
+			"test",
+			"expect",
+			"beforeEach",
+			"afterEach",
+			"beforeAll",
+			"afterAll"
+		]
 	},
 	"json": {
 		"linter": {
@@ -78,6 +87,44 @@
 		}
 	},
 	"overrides": [
+		{
+			"includes": ["src/index.ts", "src/lib/email.ts"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"useLiteralKeys": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["scripts/**"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["test-results/**"],
+			"linter": {
+				"enabled": false
+			},
+			"formatter": {
+				"enabled": false
+			}
+		},
+		{
+			"includes": ["worker-configuration.d.ts"],
+			"linter": {
+				"enabled": false
+			},
+			"formatter": {
+				"enabled": false
+			}
+		},
 		{
 			"includes": ["**/*.test.ts", "**/*.spec.ts", "tests/**"],
 			"linter": {

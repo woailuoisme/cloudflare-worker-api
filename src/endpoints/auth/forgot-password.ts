@@ -20,6 +20,6 @@ export async function forgotPasswordHandler(c: Context): Promise<Response> {
 	await authService.forgotPassword(validated.email);
 
 	// Always return 200 to prevent email enumeration
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success({}, 200, 'If the email exists, an OTP has been sent'));
 }

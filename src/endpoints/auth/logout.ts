@@ -16,6 +16,6 @@ export async function logoutHandler(c: Context): Promise<Response> {
 
 	await authService.logout(validated.refresh_token);
 
-	c.res.status = 204;
+	c.status(204);
 	return c.json(success204({}, 204, 'Logged out successfully'));
 }

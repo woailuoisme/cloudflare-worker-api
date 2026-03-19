@@ -6,20 +6,19 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { hash } from 'bcryptjs';
 
-export interface UserData {
+interface UserData {
 	id?: string;
 	email: string;
 	password: string;
 	email_verified?: boolean;
 	name?: string;
-	avatar_url?: string;
+	avatar_url?: string | null;
 	created_at?: Date;
 	updated_at?: Date;
 }
 
-export interface ArticleData {
+interface ArticleData {
 	id?: string;
 	user_id: string;
 	title: string;
@@ -32,7 +31,7 @@ export interface ArticleData {
 	updated_at?: Date;
 }
 
-export interface OTPData {
+interface OTPData {
 	id?: string;
 	email: string;
 	code: string;
@@ -42,7 +41,7 @@ export interface OTPData {
 	created_at?: Date;
 }
 
-export interface RefreshTokenData {
+interface RefreshTokenData {
 	id?: string;
 	user_id: string;
 	token_hash: string;
@@ -74,14 +73,14 @@ export const userFactory = {
 	/**
 	 * Create a verified user
 	 */
-	verified(data: Partial<UserData> = {}) {
-		return this.create({ ...data, email_verified: true });
+	verified(data: Partial<UserData> = {}): UserData {
+		return userFactory.create({ ...data, email_verified: true });
 	},
 
 	/**
 	 * Create multiple users
 	 */
-	createMany(count: number, overrides?: Partial<UserData>) {
+	createMany(count: number, overrides?: Partial<UserData>): UserData[] {
 		return Array.from({ length: count }, () => this.create(overrides));
 	},
 };
@@ -106,7 +105,8 @@ export const articleFactory = {
 			slug,
 			excerpt: data.excerpt ?? content.slice(0, 160),
 			status: data.status ?? 'draft',
-			published_at: data.published_at ?? (data.status === 'published' ? new Date() : null),
+			published_at:
+				data.published_at ?? (data.status === 'published' ? new Date() : null),
 			created_at: data.created_at ?? new Date(),
 			updated_at: data.updated_at ?? new Date(),
 		};
@@ -116,23 +116,31 @@ export const articleFactory = {
 	 * Generate URL-friendly slug from title
 	 */
 	generateSlug(title: string): string {
-		return title
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, '-')
-			.replace(/(^-|-$)/g, '') + '-' + randomUUID().slice(0, 8);
+		return (
+			title
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, '-')
+				.replace(/(^-|-$)/g, '') +
+			'-' +
+			randomUUID().slice(0, 8)
+		);
 	},
 
 	/**
 	 * Create a published article
 	 */
-	published(data: Partial<ArticleData> = {}) {
-		return this.create({ ...data, status: 'published', published_at: new Date() });
+	published(data: Partial<ArticleData> = {}): ArticleData {
+		return this.create({
+			...data,
+			status: 'published',
+			published_at: new Date(),
+		});
 	},
 
 	/**
 	 * Create multiple articles
 	 */
-	createMany(count: number, overrides?: Partial<ArticleData>) {
+	createMany(count: number, overrides?: Partial<ArticleData>): ArticleData[] {
 		return Array.from({ length: count }, () => this.create(overrides));
 	},
 };
@@ -146,11 +154,12 @@ export const otpFactory = {
 	 */
 	create(data: Partial<OTPData> = {}): OTPData {
 		const now = new Date();
-		const expiresAt = data.expires_at ?? new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes
+		const expiresAt =
+			data.expires_at ?? new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes
 
 		return {
 			id: data.id ?? randomUUID(),
-			email: data.email,
+			email: data.email ?? `test-${randomUUID().slice(0, 8)}@example.com`,
 			code: data.code ?? this.generateOTP(),
 			purpose: data.purpose ?? 'email_verify',
 			expires_at: expiresAt,
@@ -169,7 +178,7 @@ export const otpFactory = {
 	/**
 	 * Create an expired OTP
 	 */
-	expired(data: Partial<OTPData> = {}) {
+	expired(data: Partial<OTPData> = {}): OTPData {
 		return this.create({
 			...data,
 			expires_at: new Date(Date.now() - 60 * 1000), // 1 minute ago
@@ -179,7 +188,7 @@ export const otpFactory = {
 	/**
 	 * Create a used OTP
 	 */
-	used(data: Partial<OTPData> = {}) {
+	used(data: Partial<OTPData> = {}): OTPData {
 		return this.create({
 			...data,
 			used_at: new Date(),
@@ -196,11 +205,12 @@ export const refreshTokenFactory = {
 	 */
 	create(data: Partial<RefreshTokenData> = {}): RefreshTokenData {
 		const now = new Date();
-		const expiresAt = data.expires_at ?? new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // 7 days
+		const expiresAt =
+			data.expires_at ?? new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
 		return {
 			id: data.id ?? randomUUID(),
-			user_id: data.user_id,
+			user_id: data.user_id ?? randomUUID(),
 			token_hash: data.token_hash ?? randomUUID(), // In real app, this would be hashed
 			expires_at: expiresAt,
 			revoked_at: data.revoked_at ?? null,
@@ -227,42 +237,26 @@ export const refreshTokenFactory = {
 			expires_at: new Date(Date.now() - 60 * 1000), // 1 minute ago
 		});
 	},
+
+	/**
+	 * Create multiple refresh tokens
+	 */
+	createMany(
+		count: number,
+		overrides?: Partial<RefreshTokenData>
+	): RefreshTokenData[] {
+		return Array.from({ length: count }, () => this.create(overrides));
+	},
 };
 
 /**
  * Hash a password for storage
  */
 export async function hashPassword(password: string): Promise<string> {
-	const { hash } = await import('../src/lib/bcrypt.js');
-	return hash(password);
+	const { hashPassword } = await import('@/lib/bcrypt');
+	return hashPassword(password);
 }
 
 /**
  * Generate a JWT token (for testing)
  */
-export async function generateToken(
-	payload: { sub: string; email?: string },
-	secret: string = 'test-secret-key-32-bytes-long-1234567890'
-): Promise<string> {
-	const { SignJWT } = await import('jose');
-	return new SignJWT(payload)
-		.setProtectedHeader({ alg: 'HS256' })
-		.setIssuedAt()
-		.setExpirationTime('15m')
-		.sign(new TextEncoder().encode(secret));
-}
-
-/**
- * Generate a refresh token (for testing)
- */
-export async function generateRefreshToken(
-	userId: string,
-	secret: string = 'test-secret-key-32-bytes-long-1234567890'
-): Promise<string> {
-	const { SignJWT } = await import('jose');
-	return new SignJWT({ sub: userId, type: 'refresh' })
-		.setProtectedHeader({ alg: 'HS256' })
-		.setIssuedAt()
-		.setExpirationTime('7d')
-		.sign(new TextEncoder().encode(secret));
-}

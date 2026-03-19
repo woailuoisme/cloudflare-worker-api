@@ -16,6 +16,6 @@ export async function verifyOTPHandler(c: Context): Promise<Response> {
 
 	await authService.verifyOTP(validated.email, validated.otp, 'email_verify');
 
-	c.res.status = 200;
+	c.status(200);
 	return c.json(success({}, 200, 'Email verified successfully'));
 }
