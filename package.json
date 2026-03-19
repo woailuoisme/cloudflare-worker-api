@@ -6,16 +6,44 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "start": "wrangler dev",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "test": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest watch",
+    "migrate": "wrangler d1 execute worker-auth-db --file=migrations/001_initial.sql",
+    "migrate:dev": "npm run migrate -- --local",
+    "db:seed": "tsx tests/helpers/seed.ts",
+    "cli": "tsx scripts/cli.ts",
+    "lint": "biome check --write ./src",
+    "typecheck": "tsc --noEmit",
+    "knip": "knip",
+    "check-all": "pnpm lint && pnpm typecheck && pnpm knip"
   },
   "dependencies": {
-    "chanfana": "^2.6.3",
-    "hono": "^4.6.20",
-    "zod": "^3.24.1"
+    "bcryptjs": "^3.0.3",
+    "chanfana": "^3.3.0",
+    "commander": "^14.0.3",
+    "helpers": "link:@/helpers",
+    "hono": "^4.12.8",
+    "jose": "^6.2.2",
+    "oslo": "^1.2.1",
+    "resend": "^6.9.4",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@types/node": "22.13.0",
+    "@biomejs/biome": "^2.4.8",
+    "@faker-js/faker": "^10.3.0",
+    "@types/bcryptjs": "^3.0.0",
+    "@types/inquirer": "^9.0.9",
+    "@types/node": "25.5.0",
     "@types/service-worker-mock": "^2.0.4",
+    "inquirer": "^13.3.2",
+    "knip": "^5.88.1",
+    "miniflare": "^4.20260317.0",
+    "npm-check-updates": "^19.6.5",
+    "supertest": "^7.1.6",
+    "tsx": "^4.21.0",
+    "vitest": "^4.1.0",
     "wrangler": "^4.75.0"
   }
 }

@@ -1,20 +1,25 @@
 {
 	"compilerOptions": {
-		/* Base Options: */
 		"esModuleInterop": true,
 		"skipLibCheck": true,
-		"target": "es2024",
+		"target": "es2022",
 		"verbatimModuleSyntax": false,
 		"allowJs": true,
 		"resolveJsonModule": true,
 		"moduleDetection": "force",
-		/* Strictness */
-		"noImplicitAny": false,
-		"noImplicitThis": true,
-		"strictNullChecks": false,
 		"strict": true,
+		"noImplicitAny": true,
+		"noImplicitThis": true,
+		"strictNullChecks": true,
+		"strictFunctionTypes": true,
+		"strictBindCallApply": true,
+		"strictPropertyInitialization": true,
+		"noImplicitReturns": true,
+		"noFallthroughCasesInSwitch": true,
 		"noUncheckedIndexedAccess": true,
-		/* If NOT transpiling with TypeScript: */
+		"noImplicitOverride": true,
+		"noPropertyAccessFromIndexSignature": true,
+		"useUnknownInCatchVariables": true,
 		"moduleResolution": "Bundler",
 		"module": "es2022",
 		"noEmit": true,
@@ -22,10 +27,18 @@
 		"types": [
 			"./worker-configuration.d.ts",
 			"@types/node",
-			"@types/service-worker-mock",
-			"node"
-		]
+			"@types/service-worker-mock"
+		],
+		"baseUrl": ".",
+		"paths": {
+			"@/*": ["src/*"],
+			"~/*": ["*"]
+		},
+		"forceConsistentCasingInFileNames": true,
+		"allowUnreachableCode": false,
+		"allowUnusedLabels": false
 	},
-	"exclude": ["node_modules", "dist", "tests"],
-	"include": ["src", "worker-configuration.d.ts"]
+	"exclude": ["node_modules", "dist", "tests","specs"],
+	"include": ["src", "tests", "worker-configuration.d.ts"]
 }
+
